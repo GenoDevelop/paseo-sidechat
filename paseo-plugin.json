@@ -1,0 +1,12 @@
+{
+  "id": "sidechat",
+  "name": "Sidechat",
+  "description": "Ask Codex or Claude Code a side question in Paseo without adding it to the main conversation.",
+  "media": [
+    "images/sidechat.png",
+    "images/claude.png"
+  ],
+  "requirements": {
+    "paseo": ">=0.22.4"
+  }
+}
