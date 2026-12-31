@@ -6,10 +6,10 @@ Ask Codex or Claude Code a question about the current task without adding it to 
 
 ## Install
 
-Use [Paseo](https://paseo.sh) **0.22.4 or newer**. The daemon needs a signed-in Codex CLI or Claude Code installation and access to a saved native conversation. A direct Git install pins the first public release.
+Use [Paseo](https://paseo.sh) **0.22.4 or newer**. The daemon needs a signed-in Codex CLI or Claude Code installation and access to a saved native conversation. Use the catalog ID `genodevelop/sidechat` for the reviewed version. To install this release directly from Git, use the commands below.
 
 ```sh
-paseo plugin add git:GenoDevelop/paseo-sidechat --ref v1.0.0
+paseo plugin add git:GenoDevelop/paseo-sidechat --ref v1.1.0
 paseo plugin ls sidechat
 ```
 
@@ -26,7 +26,7 @@ Closing the panel or a tab leaves any running turn alone. Reopening or reconnect
 
 | Action | Codex | Claude Code |
 | --- | --- | --- |
-| Enter during a reply | Queue a follow-up | Queue a follow-up |
+| Desktop Enter during a reply | Queue a follow-up | Queue a follow-up |
 | Shift+Enter | New line | New line |
 | Ctrl/Cmd+Enter during a reply | Steer the active turn | Queue a follow-up |
 | Stop | Interrupt and pause queue | Cancel and pause queue |
@@ -34,11 +34,18 @@ Closing the panel or a tab leaves any running turn alone. Reopening or reconnect
 | Model and effort | Select when available | Parent model |
 | Output | Streaming, usage when reported | Progress and complete reply |
 
-Codex accepts up to **8 PNG, JPEG or WebP images and 20 MiB total per question**. Image-only messages work. Use the side panel on desktop or web for attachments. The main slash command only passes text. Both providers support editing, moving, pausing and removing queued items.
+Codex accepts up to **8 PNG, JPEG or WebP images and 20 MiB total per question**. Image-only messages work. On a touchscreen, use Send, Queue or Steer. Return inserts a line break. Tap the queue header to expand it. On iOS and Android, use the paperclip to select photos or files. If the installed client lacks HtmlFrame or system file selection, open Paseo in a mobile browser. Selecting photos only changes the draft. The main slash command only passes text. Both providers support editing, moving, pausing and removing queued items.
+
+<details>
+<summary>Phone layout with a Codex image in the draft</summary>
+
+<img src="images/mobile.png" alt="Sidechat showing the image thumbnail and send controls at phone width" width="390">
+
+</details>
 
 ![Sidechat in the light theme showing follow-up questions in a Claude Code tab](images/claude.png)
 
-Both images show the actual panel rendered with sample conversations and stand-ins for host UI components. Fonts and Markdown rendering can vary with Paseo. English and Polish labels follow the client locale.
+These images show the actual panel rendered with sample conversations and stand-ins for host UI components. Fonts and Markdown rendering can vary with Paseo. English and Polish labels follow the client locale.
 
 ## Sessions, costs and privacy
 

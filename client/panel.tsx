@@ -1,11 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, Pressable, Text, View, type ScrollView as Scroll } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  View,
+  KeyboardAvoidingView,
+  Platform,
+  type ScrollView as Scroll,
+} from "react-native";
 import { Icon, Modal, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentPanelProps } from "@getpaseo/plugin/client";
 import type { Controller, Tab } from "./launch";
-import { Button, Context, Status, title, usePanel } from "./ui";
+import { Button, Context, Status, title, touch, usePanel } from "./ui";
 import { Conversation } from "./conversation";
 import { Composer } from "./composer";
+import { ImagePicker } from "./image-picker";
 import { usePhotoInput } from "./photos";
 
 function Tabs({ openHistory }: { openHistory: () => void }) {
@@ -34,6 +43,7 @@ function Tabs({ openHistory }: { openHistory: () => void }) {
       <ScrollView
         ref={scroll}
         horizontal
+        keyboardShouldPersistTaps="handled"
         showsHorizontalScrollIndicator={false}
         style={{ flex: 1 }}
         contentContainerStyle={{ gap: 4 }}
@@ -73,7 +83,7 @@ function Tabs({ openHistory }: { openHistory: () => void }) {
                     paddingLeft: 9,
                     paddingRight: 5,
                     gap: 6,
-                    height: 31,
+                    height: touch ? 42 : 31,
                     flexShrink: 1,
                   }}
                 >
@@ -120,7 +130,14 @@ function History({ close }: { close: () => void }) {
     .reverse()
     .filter((t) => matches(title(t, pl)) || matches(t.text) || t.chat?.messages.some((m) => matches(m.text)))
     .sort((a, b) => (b.chat?.updated ?? Infinity) - (a.chat?.updated ?? Infinity));
-  const field = { borderWidth: 1, borderRadius: 10, borderColor: c.border, color: c.foreground, padding: 10 };
+  const field = {
+    ...(touch ? { fontSize: 16, minHeight: 44 } : {}),
+    borderWidth: 1,
+    borderRadius: 10,
+    borderColor: c.border,
+    color: c.foreground,
+    padding: 10,
+  };
   const find = tr("Szukaj w rozmowach", "Search conversations");
   return (
     <Modal
@@ -294,8 +311,17 @@ function Details({ tab, close }: { tab: Tab; close: () => void }) {
       <Modal.Content>
         {values.map(([k, v]) => (
           <View key={k} style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-            <Text style={{ color: c.foregroundMuted, fontSize: small }}>{k}</Text>
-            <Text selectable style={{ color: c.foreground, fontSize: small }}>
+            <Text style={{ flexShrink: 1, color: c.foregroundMuted, fontSize: small }}>{k}</Text>
+            <Text
+              selectable
+              style={{
+                maxWidth: "55%",
+                flexShrink: 1,
+                textAlign: "right",
+                color: c.foreground,
+                fontSize: small,
+              }}
+            >
               {v}
             </Text>
           </View>
@@ -317,123 +343,190 @@ export function SidePanel({ store, theme }: PluginAgentPanelProps & { store: Con
   const t = store.selected,
     pl = store.pl,
     c = theme.colors;
+  const [picking, setPicking] = useState<Tab>();
+  const canPick = !!t && store.connected && !store.claude && !t.chat?.expired && !t.sending && !modal;
+  useEffect(() => {
+    if (picking && (t !== picking || !canPick)) setPicking(undefined);
+  }, [t, picking, canPick]);
   const input = usePhotoInput({
     onAdd: store.add,
     onError: store.report,
     pl,
     chatId: t?.id || "",
-    disabled: !store.connected || store.claude || !t || !!t.chat?.expired || t.sending || !!modal,
+    disabled: !canPick,
   });
   const error = store.error || t?.error;
+  const composer = t && (
+    <Composer
+      key={"composer-" + t.id}
+      tab={t}
+      pick={
+        Platform.OS === "web"
+          ? input.pick
+          : () => {
+              if (canPick) setPicking(t);
+            }
+      }
+      reading={input.reading || !!picking}
+    />
+  );
+  const footerScroll = useRef<Scroll>(null);
+  useEffect(() => {
+    if (error) footerScroll.current?.scrollTo({ y: 0, animated: false });
+  }, [error]);
+  const footer = (
+    <>
+      {error && (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingHorizontal: 12,
+            paddingVertical: 4,
+            gap: 4,
+          }}
+        >
+          <Text
+            selectable
+            accessibilityLiveRegion="polite"
+            style={{ flex: 1, color: c.statusWarning, fontSize: 12 }}
+          >
+            {error}
+          </Text>
+          <Button
+            icon={store.error ? "RefreshCw" : "X"}
+            label={store.error ? (pl ? "Połącz" : "Reconnect") : pl ? "Zamknij" : "Dismiss"}
+            onPress={() => (store.error ? store.connect() : t && store.report(t.id, ""))}
+          />
+        </View>
+      )}
+      {t?.chat && (
+        <View
+          style={{
+            paddingHorizontal: 10,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flex: 1, paddingLeft: 4 }}>
+            <Icon name={t.chat.expired ? "History" : "LockKeyhole"} color={c.foregroundMuted} size={12} />
+            <Text
+              numberOfLines={1}
+              style={{ flexShrink: 1, color: c.foregroundMuted, fontSize: theme.fontSize?.sm ?? 11 }}
+            >
+              {t.chat.expired
+                ? pl
+                  ? "Tylko do odczytu"
+                  : "Read only"
+                : pl
+                  ? "Kontekst z początku rozmowy"
+                  : "Context at first send"}
+            </Text>
+          </View>
+          <Button
+            icon="ChartNoAxesColumn"
+            size={25}
+            label={pl ? "Statystyki" : "Usage and timing"}
+            onPress={() => show("details")}
+          />
+        </View>
+      )}
+      {composer}
+    </>
+  );
+  const outer = useRef<View>(null);
+  const [offset, setOffset] = useState(0);
+  const Layout = Platform.OS === "ios" ? KeyboardAvoidingView : View;
   const value = useMemo(() => ({ store, theme }), [store, theme]);
   return (
     <Context.Provider value={value}>
-      <View ref={input.ref} style={{ flex: 1, minWidth: 0, backgroundColor: c.surface0 }}>
-        <Tabs openHistory={() => show("history")} />
-        {!store.connected && !store.error && (
-          <View style={{ flexDirection: "row", alignItems: "center", padding: 10, gap: 6 }}>
-            <ActivityIndicator size="small" color={c.accent} />
-            <Text style={{ color: c.foregroundMuted }}>{pl ? "Łączenie…" : "Connecting…"}</Text>
-          </View>
-        )}
-        {t ? (
-          <Conversation key={"transcript-" + t.id} tab={t} />
-        ) : (
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 6 }}>
-            <Button
-              text={pl ? "Nowy czat" : "New chat"}
-              icon="Plus"
-              label={pl ? "Nowy czat" : "New chat"}
-              onPress={() => store.newTab()}
-            />
-            <Button
-              text={pl ? "Otwórz historię" : "Open history"}
-              icon="History"
-              label={pl ? "Historia" : "History"}
-              onPress={() => show("history")}
-            />
-          </View>
-        )}
-        {error && (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              paddingHorizontal: 12,
-              paddingVertical: 4,
-              gap: 4,
-            }}
-          >
-            <Text
-              selectable
-              accessibilityLiveRegion="polite"
-              style={{ flex: 1, color: c.statusWarning, fontSize: 12 }}
-            >
-              {error}
-            </Text>
-            <Button
-              icon={store.error ? "RefreshCw" : "X"}
-              label={store.error ? (pl ? "Połącz" : "Reconnect") : pl ? "Zamknij" : "Dismiss"}
-              onPress={() => (store.error ? store.connect() : t && store.report(t.id, ""))}
-            />
-          </View>
-        )}
-        {t?.chat && (
-          <View
-            style={{
-              paddingHorizontal: 10,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flex: 1, paddingLeft: 4 }}>
-              <Icon name={t.chat.expired ? "History" : "LockKeyhole"} color={c.foregroundMuted} size={12} />
-              <Text
-                numberOfLines={1}
-                style={{ flexShrink: 1, color: c.foregroundMuted, fontSize: theme.fontSize?.sm ?? 11 }}
-              >
-                {t.chat.expired
-                  ? pl
-                    ? "Tylko do odczytu"
-                    : "Read only"
-                  : pl
-                    ? "Kontekst z początku rozmowy"
-                    : "Context at first send"}
-              </Text>
+      <View
+        ref={outer}
+        style={{ flex: 1, minHeight: 0 }}
+        onLayout={() => {
+          // The panel may start below a workspace header. Keyboard coordinates are window-relative.
+          if (Platform.OS === "ios")
+            outer.current?.measureInWindow((_x, y) => {
+              if (Number.isFinite(y)) setOffset(y);
+            });
+        }}
+      >
+        <Layout
+          {...(Platform.OS === "ios" ? { behavior: "padding" as const, keyboardVerticalOffset: offset } : {})}
+          style={{ flex: 1, minHeight: 0 }}
+        >
+          <View ref={input.ref} style={{ flex: 1, minWidth: 0, minHeight: 0, backgroundColor: c.surface0 }}>
+            <Tabs openHistory={() => show("history")} />
+            {!store.connected && !store.error && (
+              <View style={{ flexDirection: "row", alignItems: "center", padding: 10, gap: 6 }}>
+                <ActivityIndicator size="small" color={c.accent} />
+                <Text style={{ color: c.foregroundMuted }}>{pl ? "Łączenie…" : "Connecting…"}</Text>
+              </View>
+            )}
+            <View style={{ flex: 1, minHeight: 0 }}>
+              {t ? (
+                <Conversation key={"transcript-" + t.id} tab={t} />
+              ) : (
+                <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 6 }}>
+                  <Button
+                    text={pl ? "Nowy czat" : "New chat"}
+                    icon="Plus"
+                    label={pl ? "Nowy czat" : "New chat"}
+                    onPress={() => store.newTab()}
+                  />
+                  <Button
+                    text={pl ? "Otwórz historię" : "Open history"}
+                    icon="History"
+                    label={pl ? "Historia" : "History"}
+                    onPress={() => show("history")}
+                  />
+                </View>
+              )}
+              {touch ? (
+                <ScrollView
+                  ref={footerScroll}
+                  keyboardShouldPersistTaps="handled"
+                  nestedScrollEnabled
+                  style={{ flexGrow: 0, flexShrink: 1, maxHeight: "72%" }}
+                  onLayout={() => {
+                    if (!error) footerScroll.current?.scrollToEnd({ animated: false });
+                  }}
+                >
+                  {footer}
+                </ScrollView>
+              ) : (
+                footer
+              )}
             </View>
-            <Button
-              icon="ChartNoAxesColumn"
-              size={25}
-              label={pl ? "Statystyki" : "Usage and timing"}
-              onPress={() => show("details")}
-            />
+            {picking && picking === t && canPick && (
+              <ImagePicker key={t.id} tab={t} close={() => setPicking(undefined)} />
+            )}
+            {modal === "history" && <History close={() => show(null)} />}
+            {modal === "details" && t && <Details tab={t} close={() => show(null)} />}
+            {input.dragging && (
+              <View
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  inset: 8,
+                  borderRadius: 15,
+                  borderWidth: 2,
+                  borderStyle: "dashed",
+                  borderColor: c.accent,
+                  backgroundColor: c.surface1,
+                  opacity: 0.96,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 9,
+                }}
+              >
+                <Icon name="ImagePlus" color={c.accent} size={26} />
+                <Text style={{ color: c.foreground }}>{pl ? "Upuść obrazy tutaj" : "Drop images here"}</Text>
+              </View>
+            )}
           </View>
-        )}
-        {t && <Composer key={"composer-" + t.id} tab={t} pick={input.pick} reading={input.reading} />}
-        {modal === "history" && <History close={() => show(null)} />}
-        {modal === "details" && t && <Details tab={t} close={() => show(null)} />}
-        {input.dragging && (
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              inset: 8,
-              borderRadius: 15,
-              borderWidth: 2,
-              borderStyle: "dashed",
-              borderColor: c.accent,
-              backgroundColor: c.surface1,
-              opacity: 0.96,
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 9,
-            }}
-          >
-            <Icon name="ImagePlus" color={c.accent} size={26} />
-            <Text style={{ color: c.foreground }}>{pl ? "Upuść obrazy tutaj" : "Drop images here"}</Text>
-          </View>
-        )}
+        </Layout>
       </View>
     </Context.Provider>
   );

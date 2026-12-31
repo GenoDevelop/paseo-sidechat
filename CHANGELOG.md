@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+## 1.1.0 - 2026-12-31
+
+- Add image selection for Codex on native clients with Paseo HtmlFrame. Keep send and queue actions reachable above the phone keyboard.
+- Preserve new attachments when a delayed receipt clears a previous upload.
+
 ## 1.0.0
 
 First public release of Sidechat for Paseo 0.22.4 and newer.

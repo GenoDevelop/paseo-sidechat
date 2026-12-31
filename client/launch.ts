@@ -258,7 +258,8 @@ export class Controller {
   close(tab: Tab) {
     tab.open = false;
     if (this.active === tab.id) {
-      this.active = [...this.tabs.values()].filter((t) => t.open).at(-1)?.id || "";
+      const open = [...this.tabs.values()].filter((t) => t.open);
+      this.active = open[open.length - 1]?.id || "";
       const current = this.selected;
       if (current) {
         current.unread = false;
@@ -284,7 +285,11 @@ export class Controller {
     const pending = this.pending.get(t.id);
     if (!pending || pending.opId !== opId) return;
     if (t.text === pending.text) t.text = "";
-    if (t.photos === pending.photos) t.photos = [];
+    // The draft can change while waiting for a delayed receipt.
+    if (pending.photos.length) {
+      const accepted = new Set(pending.photos.map((p) => p.id));
+      t.photos = t.photos.filter((p) => !accepted.has(p.id));
+    }
     for (const photo of pending.photos) this.cache.get(t.id)?.delete(photo.id);
     if (t.uncertain === opId) {
       t.uncertain = undefined;

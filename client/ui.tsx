@@ -4,6 +4,10 @@ import { Icon, copyText, useToast } from "@getpaseo/plugin/client/ui";
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { Controller, Tab } from "./launch";
 
+export const touch =
+  Platform.OS !== "web" ||
+  (typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches);
+
 export const Context = createContext<{ store: Controller; theme: PluginTheme } | null>(null);
 export function usePanel() {
   const { store, theme } = useContext(Context)!;
@@ -58,10 +62,11 @@ export function Button({
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={() => void onPress()}
-      hitSlop={1}
+      hitSlop={touch ? 2 : 1}
       style={({ pressed }) => ({
-        minHeight: size,
-        minWidth: size,
+        minHeight: touch ? Math.max(42, size) : size,
+        minWidth: touch ? Math.max(42, size) : size,
+        maxWidth: "100%",
         flexShrink: text ? 1 : 0,
         borderRadius: primary ? size / 2 : 8,
         flexDirection: "row",

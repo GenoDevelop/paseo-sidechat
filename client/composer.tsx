@@ -1,8 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, Text, View, type TextInput as Input } from "react-native";
-import { ScrollView, TextInput, Modal } from "@getpaseo/plugin/client/ui";
+import { ScrollView, TextInput, Modal, HtmlFrame } from "@getpaseo/plugin/client/ui";
 import { choices, type Tab } from "./launch";
-import { Button, title, usePanel } from "./ui";
+import { Button, title, touch, usePanel } from "./ui";
 import { composerAction } from "../shared/composer";
 import { Photos } from "./photos";
 import type { Effort } from "../shared/rpc";
@@ -11,7 +11,7 @@ function Queue({ tab }: { tab: Tab }) {
   const { store, tr, c, small } = usePanel();
   const chat = tab.chat!;
   const running = chat.phase === "running";
-  const [collapsed, set] = useState(false);
+  const [collapsed, set] = useState(touch);
   return (
     <View style={{ backgroundColor: c.surface1, borderRadius: 12, paddingHorizontal: 5 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -30,7 +30,7 @@ function Queue({ tab }: { tab: Tab }) {
         />
       </View>
       {!collapsed && (
-        <ScrollView style={{ maxHeight: 128 }} keyboardShouldPersistTaps="handled">
+        <ScrollView nestedScrollEnabled style={{ maxHeight: 128 }} keyboardShouldPersistTaps="handled">
           {chat.queue.map((q, i) => (
             <View key={q.opId} style={{ padding: 5, borderTopWidth: 1, borderColor: c.border }}>
               <Text selectable numberOfLines={2} style={{ color: c.foreground, fontSize: small }}>
@@ -119,6 +119,7 @@ export function Composer({ tab, pick, reading }: { tab: Tab; pick: () => void; r
     const element = composer.current as unknown as HTMLTextAreaElement;
     if (!element?.addEventListener) return;
     const onKey = (e: KeyboardEvent) => {
+      if (touch && !e.ctrlKey && !e.metaKey) return;
       const action = composerAction(e);
       if (action === "newline" || action === "ignore") return;
       e.preventDefault();
@@ -126,7 +127,7 @@ export function Composer({ tab, pick, reading }: { tab: Tab; pick: () => void; r
       key.current(action === "steer");
     };
     element.addEventListener("keydown", onKey, true);
-    element.focus();
+    if (!touch) element.focus();
     return () => element.removeEventListener("keydown", onKey, true);
   }, [tab.id, tab.chat?.expired]);
   // On web scrollHeight includes the current box height. Measure the natural
@@ -284,8 +285,8 @@ export function Composer({ tab, pick, reading }: { tab: Tab; pick: () => void; r
           }
           style={{
             color: c.foreground,
-            fontSize: body,
-            lineHeight: Math.round(body * 1.45),
+            fontSize: touch ? Math.max(16, body) : body,
+            lineHeight: Math.round((touch ? Math.max(16, body) : body) * 1.45),
             height: tab.text ? height : 40,
             paddingHorizontal: 7,
             paddingVertical: 6,
@@ -302,16 +303,16 @@ export function Composer({ tab, pick, reading }: { tab: Tab; pick: () => void; r
             </Text>
           ) : (
             <>
-              {Platform.OS === "web" && (
+              {(Platform.OS === "web" || !!HtmlFrame) && (
                 <Button
                   icon="Paperclip"
                   size={30}
                   label={tr("Dołącz obrazy", "Attach images")}
-                  disabled={reading || tab.sending}
+                  disabled={reading || tab.sending || !store.connected}
                   onPress={pick}
                 />
               )}
-              <View style={{ flex: 1, minWidth: 54 }}>
+              <View style={{ flex: 1, minWidth: touch ? 92 : 54 }}>
                 <Button
                   text={model?.label || tab.model || engine}
                   label={engine + " · " + (model?.label || tab.model)}
@@ -325,34 +326,38 @@ export function Composer({ tab, pick, reading }: { tab: Tab; pick: () => void; r
                 label={thinking}
                 onPress={() => setPicker("effort")}
               />
-              {running && (
-                <Button
-                  size={30}
-                  icon="CornerDownLeft"
-                  label={tr("Doprecyzuj · Ctrl+Enter", "Steer · Ctrl+Enter")}
-                  disabled={!enabled}
-                  onPress={() => send(true)}
-                />
-              )}
             </>
           )}
-          {(running || tab.chat?.phase === "opening") && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 2, marginLeft: "auto" }}>
+            {!store.claude && running && (
+              <Button
+                size={30}
+                icon="CornerDownLeft"
+                label={
+                  touch ? tr("Doprecyzuj", "Steer") : tr("Doprecyzuj · Ctrl+Enter", "Steer · Ctrl+Enter")
+                }
+                disabled={!enabled}
+                onPress={() => send(true)}
+              />
+            )}
+            {(running || tab.chat?.phase === "opening") && (
+              <Button
+                size={30}
+                icon="Square"
+                kind="danger"
+                label={tr("Zatrzymaj", "Stop")}
+                onPress={() => store.action(tab, { type: "stop" })}
+              />
+            )}
             <Button
-              size={30}
-              icon="Square"
-              kind="danger"
-              label={tr("Zatrzymaj", "Stop")}
-              onPress={() => store.action(tab, { type: "stop" })}
+              icon={running || queued ? "ListPlus" : "ArrowUp"}
+              label={touch ? label : label + " · Enter"}
+              size={32}
+              kind="accent"
+              disabled={!enabled}
+              onPress={() => send()}
             />
-          )}
-          <Button
-            icon={running || queued ? "ListPlus" : "ArrowUp"}
-            label={label + " · Enter"}
-            size={32}
-            kind="accent"
-            disabled={!enabled}
-            onPress={() => send()}
-          />
+          </View>
         </View>
       </View>
       {picker && (

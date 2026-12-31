@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Modal, Platform, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Image, Modal, Platform, Pressable, SafeAreaView, Text, View } from "react-native";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentPanelProps } from "@getpaseo/plugin/client";
 import { PHOTO_TYPES, validatePhotos, verifyImage, type LocalPhoto, type Photo } from "../shared/photos";
@@ -162,6 +162,7 @@ export function Photos({ items, ...props }: GalleryProps) {
   return (
     <ScrollView
       horizontal
+      keyboardShouldPersistTaps="handled"
       showsHorizontalScrollIndicator={false}
       style={{ flexGrow: 0 }}
       contentContainerStyle={{ gap: 6, paddingVertical: 4 }}
@@ -247,8 +248,8 @@ function Thumbnail({ item, resolve, onRemove, colors, pl }: Omit<GalleryProps, "
             position: "absolute",
             right: 0,
             top: 0,
-            width: 21,
-            height: 21,
+            width: Platform.OS === "web" ? 21 : 30,
+            height: Platform.OS === "web" ? 21 : 30,
             borderRadius: 11,
             borderWidth: 1,
             borderColor: colors.border,
@@ -313,8 +314,8 @@ function Preview({ url, name, pl, close }: { url: string; name: string; pl: bool
         accessibilityLabel={label}
         onPress={press}
         style={({ pressed }) => ({
-          width: 36,
-          height: 36,
+          width: Platform.OS === "web" ? 36 : 44,
+          height: Platform.OS === "web" ? 36 : 44,
           justifyContent: "center",
           alignItems: "center",
           borderRadius: 18,
@@ -325,54 +326,57 @@ function Preview({ url, name, pl, close }: { url: string; name: string; pl: bool
       </Pressable>
     );
   }
+  const Screen = Platform.OS === "ios" ? SafeAreaView : View;
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close}>
-      <View style={{ flex: 1, backgroundColor: "rgba(10,12,16,0.96)", padding: 14, gap: 12 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Text numberOfLines={1} style={{ color: "#fff", flex: 1, fontSize: 14 }}>
-            {name}
-          </Text>
-          {control("X", pl ? "Zamknij podgląd" : "Close preview", close)}
-        </View>
-        <View
-          ref={canvas}
-          style={{ flex: 1, overflow: "hidden" }}
-          onLayout={(event) => {
-            bounds.current = event.nativeEvent.layout;
-          }}
-          onStartShouldSetResponder={() => zoom > 1}
-          onResponderGrant={({ nativeEvent }) => {
-            origin.current = { x: nativeEvent.pageX - offset.x, y: nativeEvent.pageY - offset.y };
-          }}
-          onResponderMove={({ nativeEvent }) => {
-            const limit = (pos: number, size: number) => {
-              const max = (size * (zoom - 1)) / 2;
-              return Math.min(max, Math.max(-max, pos));
-            };
-            setOffset({
-              x: limit(nativeEvent.pageX - origin.current.x, bounds.current.width),
-              y: limit(nativeEvent.pageY - origin.current.y, bounds.current.height),
-            });
-          }}
-        >
-          <Image
-            source={{ uri: url }}
-            accessibilityLabel={name}
-            resizeMode="contain"
-            style={{
-              width: "100%",
-              height: "100%",
-              transform: [{ translateX: offset.x }, { translateY: offset.y }, { scale: zoom }],
+      <Screen style={{ flex: 1, backgroundColor: "rgba(10,12,16,0.96)" }}>
+        <View style={{ flex: 1, padding: 14, gap: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <Text numberOfLines={1} style={{ color: "#fff", flex: 1, fontSize: 14 }}>
+              {name}
+            </Text>
+            {control("X", pl ? "Zamknij podgląd" : "Close preview", close)}
+          </View>
+          <View
+            ref={canvas}
+            style={{ flex: 1, overflow: "hidden" }}
+            onLayout={(event) => {
+              bounds.current = event.nativeEvent.layout;
             }}
-          />
+            onStartShouldSetResponder={() => zoom > 1}
+            onResponderGrant={({ nativeEvent }) => {
+              origin.current = { x: nativeEvent.pageX - offset.x, y: nativeEvent.pageY - offset.y };
+            }}
+            onResponderMove={({ nativeEvent }) => {
+              const limit = (pos: number, size: number) => {
+                const max = (size * (zoom - 1)) / 2;
+                return Math.min(max, Math.max(-max, pos));
+              };
+              setOffset({
+                x: limit(nativeEvent.pageX - origin.current.x, bounds.current.width),
+                y: limit(nativeEvent.pageY - origin.current.y, bounds.current.height),
+              });
+            }}
+          >
+            <Image
+              source={{ uri: url }}
+              accessibilityLabel={name}
+              resizeMode="contain"
+              style={{
+                width: "100%",
+                height: "100%",
+                transform: [{ translateX: offset.x }, { translateY: offset.y }, { scale: zoom }],
+              }}
+            />
+          </View>
+          <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 }}>
+            {control("ZoomOut", pl ? "Pomniejsz" : "Zoom out", () => scale(1 / 1.5))}
+            <Text style={{ color: "#fff", textAlign: "center", width: 54 }}>{Math.round(zoom * 100)}%</Text>
+            {control("ZoomIn", pl ? "Powiększ" : "Zoom in", () => scale(1.5))}
+            {control("Maximize", pl ? "Dopasuj do okna" : "Fit to window", fit)}
+          </View>
         </View>
-        <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 }}>
-          {control("ZoomOut", pl ? "Pomniejsz" : "Zoom out", () => scale(1 / 1.5))}
-          <Text style={{ color: "#fff", textAlign: "center", width: 54 }}>{Math.round(zoom * 100)}%</Text>
-          {control("ZoomIn", pl ? "Powiększ" : "Zoom in", () => scale(1.5))}
-          {control("Maximize", pl ? "Dopasuj do okna" : "Fit to window", fit)}
-        </View>
-      </View>
+      </Screen>
     </Modal>
   );
 }

@@ -42,7 +42,10 @@ function Activity({ tab }: { tab: Tab }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       <ActivityIndicator size="small" color={c.accent} />
-      <Text accessibilityLiveRegion="polite" style={{ color: c.foregroundMuted, fontSize: small }}>
+      <Text
+        accessibilityLiveRegion="polite"
+        style={{ flexShrink: 1, color: c.foregroundMuted, fontSize: small }}
+      >
         {label}
         {seconds > 0 && tab.chat?.phase === "running" ? " · " + seconds + " s" : ""}
       </Text>
@@ -151,7 +154,8 @@ export function Conversation({ tab }: { tab: Tab }) {
   const restored = useRef(false);
   const running = chat?.phase === "running";
   const busy = running || tab.sending || chat?.phase === "opening";
-  const last = messages.findLastIndex((m) => m.role === "assistant");
+  let last = messages.length - 1;
+  while (last >= 0 && messages[last]?.role !== "assistant") last--;
   const stream = running && chat?.diagnostics?.firstTextMs != null ? last : -1;
   const end = () => scroll.current?.scrollToEnd({ animated: false });
   return (
@@ -162,6 +166,9 @@ export function Conversation({ tab }: { tab: Tab }) {
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={50}
         contentContainerStyle={{ paddingHorizontal: 15, paddingVertical: 16, gap: 14, flexGrow: 1 }}
+        onLayout={() => {
+          if (tab.follow) end();
+        }}
         onContentSizeChange={() => {
           if (tab.follow) end();
           else if (!restored.current) scroll.current?.scrollTo({ y: tab.scroll, animated: false });
